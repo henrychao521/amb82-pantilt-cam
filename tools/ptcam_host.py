@@ -16,6 +16,7 @@
   python3 ptcam_host.py pull --out 資料夾           把 SD 卡上的影片、照片抓回電腦（已有的跳過）
   python3 ptcam_host.py log --out 資料夾 --sec 60   把偵測紀錄存成 CSV（每台一個檔）
   python3 ptcam_host.py movie 照片資料夾            把定時拍攝的照片合成縮時影片（需要 ffmpeg）
+  python3 ptcam_host.py api "/api/patrol?on=1"    直接呼叫網址介面（預設點、巡航、串流、影像調整等）
   python3 ptcam_host.py notify --on               接收雲台的事件通知（對象出現時雲台會主動通知這台電腦）
         --exec "指令"   每次事件執行這個指令，後面會接上兩個參數：說明文字、照片路徑（沒有照片時是空字串）
 
@@ -196,6 +197,15 @@ def cmd_log(args):
     print("座標是千分比（0～1000，畫面左上為 0,0）；t_ms 是 Unix 毫秒。")
 
 
+def cmd_api(args):
+    """直接呼叫網址介面，例如：api "/api/patrol?on=1"。對每一台都送，印出回應。"""
+    for ip in units(args):
+        try:
+            print(ip, json.dumps(get(ip, args.path, timeout=20), ensure_ascii=False))
+        except Exception as e:
+            print(ip, "失敗：%s" % e)
+
+
 def cmd_notify(args):
     """把這台電腦設成各雲台的通知對象，然後一直等事件。雲台 POST /ptcam-event（JSON），這裡再去抓照片。"""
     ips = [] if args.listen_only else units(args)
@@ -261,12 +271,13 @@ def main():
     p = sp.add_parser("servo"); p.add_argument("--pan", type=int); p.add_argument("--tilt", type=int); p.add_argument("--home", action="store_true")
     p = sp.add_parser("pull"); p.add_argument("--out", default="ptcam_files")
     p = sp.add_parser("log"); p.add_argument("--out", default="ptcam_logs"); p.add_argument("--sec", type=int, default=60)
+    p = sp.add_parser("api"); p.add_argument("path")
     p = sp.add_parser("notify"); p.add_argument("--port", type=int, default=48283); p.add_argument("--cool", type=int, default=30); p.add_argument("--on", action="store_true")
     p.add_argument("--out", default="ptcam_events"); p.add_argument("--exec", default=""); p.add_argument("--listen-only", action="store_true", help="不去設定雲台，只接收")
     p = sp.add_parser("movie"); p.add_argument("dir"); p.add_argument("--fps", type=int, default=12); p.add_argument("--out")
     a = ap.parse_args()
     {"find": cmd_find, "status": cmd_status, "sync": cmd_sync, "rec": cmd_rec, "stop": cmd_stop, "lapse": cmd_lapse, "track": cmd_track,
-     "servo": cmd_servo, "pull": cmd_pull, "log": cmd_log, "movie": cmd_movie, "notify": cmd_notify}[a.cmd](a)
+     "servo": cmd_servo, "pull": cmd_pull, "log": cmd_log, "movie": cmd_movie, "notify": cmd_notify, "api": cmd_api}[a.cmd](a)
 
 
 if __name__ == "__main__":
