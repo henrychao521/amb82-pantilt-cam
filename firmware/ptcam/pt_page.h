@@ -44,7 +44,7 @@ d.querySelectorAll('.pad button').forEach(b=>b.onclick=()=>j(ip,'/api/servo?'+b.
 d.querySelector('.cl').onchange=e=>j(ip,'/api/track?cls='+e.target.value).catch(()=>{});$('units').appendChild(d);return d}
 async function poll(){let ips=[self];try{const p=await j(self,'/api/peers');p.peers.forEach(x=>ips.push(x.ip))}catch(e){}
 for(const ip of ips){if(!U.has(ip))U.set(ip,{el:card(ip),off:null,rtt:null});const u=U.get(ip);try{const i=await j(ip,'/api/info');u.info=i;u.el.querySelector('.nm').textContent=(i.id?i.id+' 號　':'')+i.name;u.el.querySelector('.ip').textContent=ip;
-const r=i.rec;let s='左右 '+i.pan+'°　俯仰 '+i.tilt+'°　時間來源：'+({page:'操作頁',ntp:'網路（秒級）',none:'未對時'})[i.time_src];if(u.off!==null)s+='　誤差 '+u.off.toFixed(1)+' ms';
+const r=i.rec;let s='左右 '+i.pan+'°　俯仰 '+i.tilt+'°　時間來源：'+({page:'操作頁',ntp:'網路校時',none:'未對時'})[i.time_src];if(u.off!==null)s+='　誤差 '+u.off.toFixed(1)+' ms';
 s+='<br>'+(r.on?'<span class="ok">錄影中 '+r.elapsed+'/'+r.sec+' 秒　'+r.file+'</span>':r.armed?'已預約，等待開錄':'待機')+(r.begin_call_ms!=='0'&&r.begin_call_ms&&r.at_ms?'　上次開錄晚 '+r.late_ms+' ms':'')+(r.error?'<br><span class="bad">'+r.error+'</span>':'');
 const L=i.lapse,T=i.trk,bx=u.el.querySelector('.bx');if(L&&(L.on||L.count))s+='<br>'+(L.on?'<span class="ok">定時拍攝中</span>':'定時拍攝結束')+'　每 '+L.every+' 秒　已拍 '+L.count+' 張'+(L.skipped?'（略過 '+L.skipped+'）':'')+'　'+L.dir;
 if(T&&T.nn){const D=T.det,f=D.age_ms>=0&&D.age_ms<1500;s+='<br>'+(T.on?'<span class="ok">追蹤中</span>':'偵測中（未追蹤）')+'　'+(T.fps10/10).toFixed(1)+' 次/秒　'+(f?D.name+' '+D.score+' 分':'沒看到');

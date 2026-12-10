@@ -12,7 +12,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include <NTPClient.h>
 #include <FlashMemory.h>
 #include "VideoStream.h"
 #include "AudioStream.h"     // 一定要排在 AmebaFatFS.h 前面（fdk-aac 與 FatFS 的 INT 型別衝突）
@@ -28,6 +27,7 @@
 #include <math.h>
 extern "C" {
 #include <lwip/sockets.h>
+#include <lwip/netdb.h>
 void sys_reset(void);
 }
 #undef accept
@@ -65,7 +65,7 @@ void sys_reset(void);
 #include "amb_ota_base.h"
 #include "pt_page.h"
 
-#define FW_VERSION "0.2.1"   // 0.2.1：畫面方向設 180 度時改由感光元件直接轉正（影片、照片、偵測都是正的）；90／270 仍只轉預覽。0.2.0：定時拍攝（/api/lapse，JPEG 存 SD 卡資料夾，對時後各台在同一秒拍）、板上物件偵測與追蹤（/api/track，模型在 SD 卡，第一次用才啟動）、預覽改 1280x720。0.1.3：畫面方向設定（/api/cfg?rot=0|90|180|270，操作頁預覽照轉、影片本身不轉，方向寫進同名 .json）。0.1.2：自己接收更新指令（5000 埠 start_ota、/api/ota、SD 卡），不再啟動 OTA 程式庫的保活執行緒（它會把 POST 寫進正在服務的連線）；NTP 改用 time.stdtime.gov.tw。0.1.1：設定改成回應送出後才寫 Flash（寫入當下開著的連線會收到 OTA 保活訊息）；/api/time?adj 加 n=（同一個 n 只套用一次，可安全重送）
+#define FW_VERSION "0.2.2"   // 0.2.2：開機自動網路校時改成自己送 SNTP（原本的 NTPClient 對不到時），精度約數十毫秒；操作頁對時仍會蓋過去。0.2.1：畫面方向設 180 度時改由感光元件直接轉正（影片、照片、偵測都是正的）；90／270 仍只轉預覽。0.2.0：定時拍攝（/api/lapse，JPEG 存 SD 卡資料夾，對時後各台在同一秒拍）、板上物件偵測與追蹤（/api/track，模型在 SD 卡，第一次用才啟動）、預覽改 1280x720。0.1.3：畫面方向設定（/api/cfg?rot=0|90|180|270，操作頁預覽照轉、影片本身不轉，方向寫進同名 .json）。0.1.2：自己接收更新指令（5000 埠 start_ota、/api/ota、SD 卡），不再啟動 OTA 程式庫的保活執行緒（它會把 POST 寫進正在服務的連線）；NTP 改用 time.stdtime.gov.tw。0.1.1：設定改成回應送出後才寫 Flash（寫入當下開著的連線會收到 OTA 保活訊息）；/api/time?adj 加 n=（同一個 n 只套用一次，可安全重送）
 #define BEACON_PORT 48282
 
 // ───────── 機構（開放式雲台 v1c，12-11 實測）─────────
@@ -686,8 +686,26 @@ void camProbeTask(const void*) {
   vTaskDelete(NULL);
 }
 
-WiFiUDP ntpUdp;
-NTPClient ntp(ntpUdp, "time.stdtime.gov.tw", 0, 3600000);
+// 向時間伺服器問一次時間（SNTP）。成功且還沒對過時就設定時鐘；來回時間的一半當作傳輸延遲。
+bool sntpOnce(const char* host) {
+  struct hostent* he = lwip_gethostbyname(host); if (!he || !he->h_addr_list || !he->h_addr_list[0]) return false;
+  int s = lwip_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); if (s < 0) return false;
+  int to = 1500; lwip_setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof(to));
+  struct sockaddr_in a; memset(&a, 0, sizeof(a)); a.sin_family = AF_INET; a.sin_port = htons(123); memcpy(&a.sin_addr, he->h_addr_list[0], 4);
+  uint8_t p[48]; memset(p, 0, sizeof(p)); p[0] = 0x23; bool ok = false; uint32_t t0 = millis();
+  if (lwip_sendto(s, p, 48, 0, (struct sockaddr*)&a, sizeof(a)) == 48) {
+    int n = lwip_recv(s, p, 48, 0); uint32_t t1 = millis();
+    if (n >= 48 && p[1] != 0) {
+      uint32_t sec = ((uint32_t)p[40] << 24) | ((uint32_t)p[41] << 16) | ((uint32_t)p[42] << 8) | p[43], fr = ((uint32_t)p[44] << 24) | ((uint32_t)p[45] << 16) | ((uint32_t)p[46] << 8) | p[47];
+      if (sec > 2208988800UL + 1700000000UL) {
+        int64_t ms = (int64_t)(sec - 2208988800UL) * 1000 + (int64_t)(((uint64_t)fr * 1000) >> 32) + (t1 - t0) / 2;
+        if (!timeSrc) { epochBaseMs = ms - (int64_t)t1; timeSrc = 1; timeSetAt = t1; }
+        ok = true;
+      }
+    }
+  }
+  lwip_close(s); return ok;
+}
 void setup() {
   camMutex = xSemaphoreCreateMutex(); sdMx = xSemaphoreCreateMutex();
   pinMode(LED_B, OUTPUT); pinMode(LED_G, OUTPUT);
@@ -715,8 +733,8 @@ void loop() {
   wifiWhich = WiFi.status() == WL_CONNECTED ? (wifiWhich < 0 ? (cfg.hsSsid[0] && String(WiFi.SSID()) == String(cfg.hsSsid) ? 1 : 0) : wifiWhich) : -1;
   // 還沒有時間、又連得上網路時，每 30 秒試一次 NTP（秒級；之後操作頁對時會蓋過去）
   if (!timeSrc && WiFi.status() == WL_CONNECTED && !recOn && !recArmed && (lastNtp == 0 || millis() - lastNtp > 30000)) {
-    lastNtp = millis() | 1; if (!ntpBegun) { ntp.begin(); ntpBegun = true; }
-    ntp.forceUpdate(); { uint32_t m = millis(); unsigned long e = ntp.getEpochTime(); if (e > 1700000000UL && !timeSrc) { epochBaseMs = (int64_t)e * 1000 - (int64_t)m; timeSrc = 1; timeSetAt = m; } }
+    lastNtp = millis() | 1; (void)ntpBegun;
+    if (!sntpOnce("time.stdtime.gov.tw")) sntpOnce("pool.ntp.org");
   }
   delay(50);
 }

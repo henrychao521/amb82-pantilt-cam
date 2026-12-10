@@ -317,7 +317,7 @@
       <p>韌體 ptcam 讓多台雲台在同一個區網（家裡 Wi-Fi 或手機熱點）下對時、同時開錄、定時拍攝、並在板子上偵測與追蹤物件。所有運算都在板子上完成，電腦與手機只負責下指令和取回檔案。</p>
       <div class="meta-list">
         <p>製作年月：2026 年 12 月</p>
-        <p>韌體版本：0.2.1，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
+        <p>韌體版本：0.2.2，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
         <p>教學網頁：<a href="https://henrychao521.github.io/amb82-pantilt-cam/">https://henrychao521.github.io/amb82-pantilt-cam/</a></p>
       </div>
     </header>
@@ -753,7 +753,7 @@ python3 ptcam_host.py movie 照片資料夾           # 照片合成縮時影片
               </tr>
               <tr>
                 <td>按開錄顯示「還沒對時」</td>
-                <td>先按「只對時」。板子開機後沒有時間，要由操作頁或電腦版程式對時</td>
+                <td>先按「只對時」。板子連得上網際網路時開機會自動校時（和電腦時鐘差數十毫秒）；連不上時要由操作頁或電腦版程式對時。要多台同時開錄，一律再按一次對時</td>
               </tr>
               <tr>
                 <td>追蹤顯示沒有模型</td>
