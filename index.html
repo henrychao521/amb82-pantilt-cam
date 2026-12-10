@@ -317,7 +317,7 @@
       <p>韌體 ptcam 讓多台雲台在同一個區網（家裡 Wi-Fi 或手機熱點）下對時、同時開錄、定時拍攝、並在板子上偵測與追蹤物件。所有運算都在板子上完成，電腦與手機只負責下指令和取回檔案。</p>
       <div class="meta-list">
         <p>製作年月：2026 年 12 月</p>
-        <p>韌體版本：0.2.2，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
+        <p>韌體版本：0.3.1，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
         <p>教學網頁：<a href="https://henrychao521.github.io/amb82-pantilt-cam/">https://henrychao521.github.io/amb82-pantilt-cam/</a></p>
       </div>
     </header>
@@ -333,7 +333,9 @@
         <li><a href="#firmware">燒錄韌體</a></li>
         <li><a href="#web-ui">操作頁</a></li>
         <li><a href="#host-tool">電腦版程式</a></li>
-        <li><a href="#api">網址介面</a></li>
+        <li><a href="#notify">事件通知</a></li>
+<li><a href="#agent">用一句話操作（本機 LLM）</a></li>
+<li><a href="#api">網址介面</a></li>
         <li><a href="#troubleshooting">遇到問題時</a></li>
         <li><a href="#limitations">已知限制</a></li>
         <li><a href="#license">授權與出處</a></li>
@@ -397,6 +399,16 @@
                 <td>雲台</td>
                 <td>左右 ±90°、俯仰 -18°～+45°</td>
                 <td>回到原點誤差 1～2°</td>
+              </tr>
+              <tr>
+                <td>事件通知</td>
+                <td>選定的對象出現時存一張照片到 SD 卡，並主動通知電腦（可再轉傳到通訊軟體）</td>
+                <td>人出現時電腦收到通知與照片（延遲沒有另外量）</td>
+              </tr>
+              <tr>
+                <td>重開機恢復</td>
+                <td>追蹤、通知的開關存在板子上，重開機 30 秒後自動恢復</td>
+                <td>重開後 71 秒檢查，偵測、追蹤、通知都已恢復</td>
               </tr>
             </tbody>
           </table>
@@ -672,8 +684,31 @@ python3 ptcam_host.py track on --cls 0          # 開始追蹤（0＝人，-1＝
 python3 ptcam_host.py stop                      # 停止錄影與定時拍攝
 python3 ptcam_host.py pull --out 資料夾          # 把 SD 卡的檔案抓回電腦
 python3 ptcam_host.py log --out 資料夾 --sec 60  # 偵測紀錄存成 CSV
-python3 ptcam_host.py movie 照片資料夾           # 照片合成縮時影片（需要 ffmpeg）</code></pre>
+python3 ptcam_host.py movie 照片資料夾           # 照片合成縮時影片（需要 ffmpeg）
+python3 ptcam_host.py notify --on                # 接收事件通知</code></pre>
         <p>自動尋找靠的是雲台每 3 秒送一次的 UDP 廣播（48282 埠）。找不到時加 <code>--ip 位址</code> 直接指定。</p>
+      </section>
+
+      <section id="notify">
+        <h2>事件通知</h2>
+        <ol>
+          <li>電腦執行 <code>python3 ptcam_host.py notify --on</code>。它會把這台電腦設成各雲台的通知對象並開啟通知，然後等事件。</li>
+          <li>選定的對象（預設是人）連續被偵測到 3 次就算「出現」。雲台存一張照片到 SD 卡的 <code>E&lt;編號&gt;_&lt;月日&gt;</code> 資料夾，再通知電腦，電腦把照片抓回來。</li>
+          <li>對象離開超過 30 秒（<code>--cool</code> 可調）後再出現才算下一次；兩次通知至少隔 60 秒。</li>
+          <li>加 <code>--exec "指令"</code> 可以在每次事件執行自己的指令（會接上兩個參數：說明文字、照片路徑），例如轉傳到通訊軟體。</li>
+        </ol>
+        <p>操作頁每台卡片上的「開啟通知」是同一個開關。沒有設定接收的電腦時，事件仍會記在板子上（<code>/api/events</code>）並存照片。</p>
+      </section>
+
+      <section id="agent">
+        <h2>用一句話操作（本機 LLM）</h2>
+        <p><a href="tools/ptcam_agent.py" download>tools/ptcam_agent.py</a> 把一句中文交給本機的 Ollama 模型，轉成雲台操作後執行。需要先裝 Ollama 與一個文字模型；問「畫面裡有什麼」時另外需要一個看圖模型。</p>
+<pre><code>python3 ptcam_agent.py --ip 雲台位址 "幫我盯著人，有人出現就通知我"
+python3 ptcam_agent.py --ip 雲台位址 "看一下右邊，告訴我那邊有什麼"
+python3 ptcam_agent.py --ip 雲台位址 --dry "每十秒拍一張，拍六張"   # 只看計畫不執行</code></pre>
+        <p>實測（MacBook Pro M4 16 GB、qwen3.5:9b、上下文 4096）：17 次測試中 16 次轉成正確的操作，每句約 4～6 秒（偶爾 14 秒）；加上看圖回答約 18 秒。</p>
+        <p>唯一的錯誤是第一版讓模型自己寫正負角度時把「往左」寫反，改成寫「左／右／上／下幾度」後的 10 次都正確。模型只能從固定的操作表裡選，角度與秒數會再檢查範圍。</p>
+        <p>在 16 GB 的電腦上要把上下文設小（程式已設 4096），用預設的大上下文會慢到無法使用。</p>
       </section>
 
       <section id="api">

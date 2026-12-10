@@ -16,10 +16,13 @@
   python3 ptcam_host.py pull --out 資料夾           把 SD 卡上的影片、照片抓回電腦（已有的跳過）
   python3 ptcam_host.py log --out 資料夾 --sec 60   把偵測紀錄存成 CSV（每台一個檔）
   python3 ptcam_host.py movie 照片資料夾            把定時拍攝的照片合成縮時影片（需要 ffmpeg）
+  python3 ptcam_host.py notify --on               接收雲台的事件通知（對象出現時雲台會主動通知這台電腦）
+        --exec "指令"   每次事件執行這個指令，後面會接上兩個參數：說明文字、照片路徑（沒有照片時是空字串）
 
 不想自動尋找時，用 --ip 指定：  python3 ptcam_host.py --ip 192.168.50.74 --ip 192.168.50.75 status
 """
-import argparse, json, os, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request
+import argparse, json, os, shlex, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from concurrent.futures import ThreadPoolExecutor
 
 BEACON_PORT = 48282
@@ -193,6 +196,51 @@ def cmd_log(args):
     print("座標是千分比（0～1000，畫面左上為 0,0）；t_ms 是 Unix 毫秒。")
 
 
+def cmd_notify(args):
+    """把這台電腦設成各雲台的通知對象，然後一直等事件。雲台 POST /ptcam-event（JSON），這裡再去抓照片。"""
+    ips = [] if args.listen_only else units(args)
+    for ip in ips:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect((ip, 80)); me = s.getsockname()[0]; s.close()
+        q = "/api/notify?hook=%s:%d&cool=%d" % (me, args.port, args.cool) + ("&on=1" if args.on else "")
+        try:
+            r = get(ip, q, timeout=20); print("%s　通知送到 %s:%d　%s" % (ip, me, args.port, "已開啟" if r["ev"]["on"] else "尚未開啟（操作頁按「開啟通知」，或加 --on）"), flush=True)
+        except Exception as e:
+            print("%s　設定失敗（%s）" % (ip, e), flush=True)
+    os.makedirs(args.out, exist_ok=True)
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            try:
+                d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("utf-8"))
+            except Exception:
+                self.send_response(400); self.end_headers(); return
+            self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"ok")
+            e = d.get("event", {}); ip = self.client_address[0]; path = ""
+            if e.get("file"):
+                path = os.path.join(args.out, "unit%s_%s" % (d.get("unit"), e["file"].replace("/", "_")))
+                try:
+                    download(ip, e["file"], path)
+                except Exception:
+                    path = ""
+            text = "%s 號 %s：%s%s　%s　左右 %s° 俯仰 %s°" % (d.get("unit"), d.get("name"), "測試通知" if e.get("test") else "看到 " + str(e.get("label")), "" if e.get("test") else "（%s 分）" % e.get("score"),
+                                                   e.get("time") or "", d.get("pan"), d.get("tilt"))
+            print(text + ("　" + path if path else ""), flush=True)
+            if args.exec:
+                try:
+                    subprocess.run(shlex.split(args.exec) + [text, path], timeout=60)
+                except Exception as ex:
+                    print("指令執行失敗：%s" % ex, flush=True)
+
+    print("等待事件中（埠 %d），Ctrl-C 結束" % args.port, flush=True)
+    try:
+        ThreadingHTTPServer(("", args.port), H).serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 def cmd_movie(args):
     if not shutil.which("ffmpeg"):
         sys.exit("找不到 ffmpeg，請先安裝（macOS：brew install ffmpeg；Windows：winget install ffmpeg）。")
@@ -213,10 +261,12 @@ def main():
     p = sp.add_parser("servo"); p.add_argument("--pan", type=int); p.add_argument("--tilt", type=int); p.add_argument("--home", action="store_true")
     p = sp.add_parser("pull"); p.add_argument("--out", default="ptcam_files")
     p = sp.add_parser("log"); p.add_argument("--out", default="ptcam_logs"); p.add_argument("--sec", type=int, default=60)
+    p = sp.add_parser("notify"); p.add_argument("--port", type=int, default=48283); p.add_argument("--cool", type=int, default=30); p.add_argument("--on", action="store_true")
+    p.add_argument("--out", default="ptcam_events"); p.add_argument("--exec", default=""); p.add_argument("--listen-only", action="store_true", help="不去設定雲台，只接收")
     p = sp.add_parser("movie"); p.add_argument("dir"); p.add_argument("--fps", type=int, default=12); p.add_argument("--out")
     a = ap.parse_args()
     {"find": cmd_find, "status": cmd_status, "sync": cmd_sync, "rec": cmd_rec, "stop": cmd_stop, "lapse": cmd_lapse, "track": cmd_track,
-     "servo": cmd_servo, "pull": cmd_pull, "log": cmd_log, "movie": cmd_movie}[a.cmd](a)
+     "servo": cmd_servo, "pull": cmd_pull, "log": cmd_log, "movie": cmd_movie, "notify": cmd_notify}[a.cmd](a)
 
 
 if __name__ == "__main__":
