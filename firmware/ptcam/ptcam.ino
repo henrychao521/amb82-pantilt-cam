@@ -67,7 +67,7 @@ void sys_reset(void);
 #include "amb_ota_base.h"
 #include "pt_page.h"
 
-#define FW_VERSION "0.6.1"   // 0.6.1：1080p 位元率提高到 4 Mbps；測試通知也會錄事件影片（方便驗證整條流程）。0.6.0：錄影與串流提高到 1920×1080；事件觸發錄影（/api/notify?clip=秒）；連續分段錄影（/api/rec?loop=1&sec=）重開機自動接續；SD 卡空間顯示與自動清最舊錄影（/api/cfg?autoclean=1）。0.5.0：RTSP 即時串流（rtsp://IP:554，H.264＋AAC）、畫面時間戳（/api/stream）、影像調整（/api/image）、開機連續失敗 3 次進安全模式（不啟動相機，只留無線更新）。0.4.0：預設點（/api/preset）、巡航（/api/patrol）、追蹤跟丟後自動回守望點；手動轉動後 15 秒內自動行為不介入。0.3.1：追蹤開關與對象存進 Flash，重開機 30 秒後自動恢復（通知也是）。0.3.0：事件通知（/api/notify、/api/events）：選定的對象出現時存一張照片到 SD 卡 E<編號>_<月日>/，並主動 POST 給設定好的電腦（由電腦轉傳通知）。0.2.2：開機自動網路校時改成自己送 SNTP（原本的 NTPClient 對不到時），精度約數十毫秒；操作頁對時仍會蓋過去。0.2.1：畫面方向設 180 度時改由感光元件直接轉正（影片、照片、偵測都是正的）；90／270 仍只轉預覽。0.2.0：定時拍攝（/api/lapse，JPEG 存 SD 卡資料夾，對時後各台在同一秒拍）、板上物件偵測與追蹤（/api/track，模型在 SD 卡，第一次用才啟動）、預覽改 1280x720。0.1.3：畫面方向設定（/api/cfg?rot=0|90|180|270，操作頁預覽照轉、影片本身不轉，方向寫進同名 .json）。0.1.2：自己接收更新指令（5000 埠 start_ota、/api/ota、SD 卡），不再啟動 OTA 程式庫的保活執行緒（它會把 POST 寫進正在服務的連線）；NTP 改用 time.stdtime.gov.tw。0.1.1：設定改成回應送出後才寫 Flash（寫入當下開著的連線會收到 OTA 保活訊息）；/api/time?adj 加 n=（同一個 n 只套用一次，可安全重送）
+#define FW_VERSION "0.8.0"   // 0.8.0：衛兵模式（/api/sentry：沒看到追蹤對象就自動左右掃視整個可動範圍，看到就停下來跟）；追蹤預設值改為實測最穩的一組（速度 300°/s、加速度 1200°/s²、到位等待 0.1 秒、增益 85%）。0.7.3：追蹤到位後的等待時間可調（/api/track?settle=毫秒）。0.7.2：追蹤反應加快（到位後等 0.15 秒就接下一步，原本 0.4 秒；增益 60→75%）。0.7.1：環境掃描期間不觸發事件；SD 卡忙時每張最多等 20 秒。0.7.0：環境掃描（/api/scan：雲台掃過整個可動範圍，每個方向存一張照片到 P<編號>_<月日>_<時分秒>/，檔名帶角度，電腦再拼成環境圖）；狀態加上剩餘記憶體；自動清檔的保留空間可調。0.6.1：1080p 位元率提高到 4 Mbps；測試通知也會錄事件影片（方便驗證整條流程）。0.6.0：錄影與串流提高到 1920×1080；事件觸發錄影（/api/notify?clip=秒）；連續分段錄影（/api/rec?loop=1&sec=）重開機自動接續；SD 卡空間顯示與自動清最舊錄影（/api/cfg?autoclean=1）。0.5.0：RTSP 即時串流（rtsp://IP:554，H.264＋AAC）、畫面時間戳（/api/stream）、影像調整（/api/image）、開機連續失敗 3 次進安全模式（不啟動相機，只留無線更新）。0.4.0：預設點（/api/preset）、巡航（/api/patrol）、追蹤跟丟後自動回守望點；手動轉動後 15 秒內自動行為不介入。0.3.1：追蹤開關與對象存進 Flash，重開機 30 秒後自動恢復（通知也是）。0.3.0：事件通知（/api/notify、/api/events）：選定的對象出現時存一張照片到 SD 卡 E<編號>_<月日>/，並主動 POST 給設定好的電腦（由電腦轉傳通知）。0.2.2：開機自動網路校時改成自己送 SNTP（原本的 NTPClient 對不到時），精度約數十毫秒；操作頁對時仍會蓋過去。0.2.1：畫面方向設 180 度時改由感光元件直接轉正（影片、照片、偵測都是正的）；90／270 仍只轉預覽。0.2.0：定時拍攝（/api/lapse，JPEG 存 SD 卡資料夾，對時後各台在同一秒拍）、板上物件偵測與追蹤（/api/track，模型在 SD 卡，第一次用才啟動）、預覽改 1280x720。0.1.3：畫面方向設定（/api/cfg?rot=0|90|180|270，操作頁預覽照轉、影片本身不轉，方向寫進同名 .json）。0.1.2：自己接收更新指令（5000 埠 start_ota、/api/ota、SD 卡），不再啟動 OTA 程式庫的保活執行緒（它會把 POST 寫進正在服務的連線）；NTP 改用 time.stdtime.gov.tw。0.1.1：設定改成回應送出後才寫 Flash（寫入當下開著的連線會收到 OTA 保活訊息）；/api/time?adj 加 n=（同一個 n 只套用一次，可安全重送）
 #define BEACON_PORT 48282
 
 // ───────── 機構（開放式雲台 v1c，12-11 實測）─────────
@@ -86,7 +86,7 @@ const uint32_t CFG_MAGIC = 0x50544331;   // "PTC1"
 Cfg cfg = {CFG_MAGIC, 0, "", "", "", 0, 0, 0, {0, 0, 0, 0}, 0, 0, 0, {0}};
 volatile bool cfgDirty = false;
 // 第二組設定（放在同一頁 Flash 的 512 位元組處，之後加欄位不動到第一組）
-struct Cfg2 { uint32_t magic; int8_t preP[8], preT[8]; uint8_t preMask; uint8_t lostSec; uint8_t lostAct; uint8_t patrolOn; uint8_t dwell; uint8_t rtspOn, osdOn; int8_t bright; uint8_t contrast, sat, sharp, ldc, wdr, gray, imgSet, bootFail, clipSec, autoClean, loopOn, loopSec10; uint8_t rsv[28]; };   // lostAct：0 停在原地、1 回守望點
+struct Cfg2 { uint32_t magic; int8_t preP[8], preT[8]; uint8_t preMask; uint8_t lostSec; uint8_t lostAct; uint8_t patrolOn; uint8_t dwell; uint8_t rtspOn, osdOn; int8_t bright; uint8_t contrast, sat, sharp, ldc, wdr, gray, imgSet, bootFail, clipSec, autoClean, loopOn, loopSec10, keepGb, sentry; uint8_t rsv[26]; };   // lostAct：0 停在原地、1 回守望點
 const uint32_t CFG2_MAGIC = 0x50544332;
 Cfg2 cfg2 = {CFG2_MAGIC, {0}, {0}, 0, 20, 1, 0, 8, 0, 0, 0, 50, 50, 50, 0, 0, 0, 0, 0, 0, 0, 0, 30, {0}};
 bool safeMode = false;
@@ -98,7 +98,7 @@ void cfgLoad() {
   FlashMemory.begin(FLASH_MEMORY_APP_BASE, 0x1000); FlashMemory.read();
   Cfg c; memcpy(&c, FlashMemory.buf, sizeof(c));
   Cfg2 c2; memcpy(&c2, FlashMemory.buf + 512, sizeof(c2));
-  if (c2.magic == CFG2_MAGIC) { cfg2 = c2; cfg2.lostSec = constrain(cfg2.lostSec, 5, 250); cfg2.dwell = constrain(cfg2.dwell, 3, 250); if (!cfg2.imgSet) { cfg2.bright = 0; cfg2.contrast = cfg2.sat = cfg2.sharp = 50; cfg2.ldc = cfg2.wdr = cfg2.gray = 0; } cfg2.loopSec10 = constrain(cfg2.loopSec10, 3, 60); if (cfg2.clipSec > 120) cfg2.clipSec = 0; }
+  if (c2.magic == CFG2_MAGIC) { cfg2 = c2; cfg2.lostSec = constrain(cfg2.lostSec, 5, 250); cfg2.dwell = constrain(cfg2.dwell, 3, 250); if (!cfg2.imgSet) { cfg2.bright = 0; cfg2.contrast = cfg2.sat = cfg2.sharp = 50; cfg2.ldc = cfg2.wdr = cfg2.gray = 0; } cfg2.loopSec10 = constrain(cfg2.loopSec10, 3, 60); if (cfg2.clipSec > 120) cfg2.clipSec = 0; if (cfg2.keepGb < 1 || cfg2.keepGb > 60) cfg2.keepGb = 1; }
   if (c.magic != CFG_MAGIC) return;
   cfg = c; cfg.name[sizeof(cfg.name) - 1] = 0; cfg.hsSsid[sizeof(cfg.hsSsid) - 1] = 0; cfg.hsPass[sizeof(cfg.hsPass) - 1] = 0;
   if (cfg.id > 9) cfg.id = 0;
@@ -207,7 +207,8 @@ String qArg(const String& q, const char* key) {
 AmebaServo panServo, tiltServo;
 volatile int tgtPan = 0, tgtTilt = 0, curPan = 0, curTilt = 0;
 volatile bool servoMoving = false;
-volatile int servoVmax = 100, servoAmax = 250;
+volatile int servoVmax = 300, servoAmax = 1200;
+volatile bool scanOn = false;             // 環境掃描中：追蹤與自動行為都讓開
 volatile uint32_t manualAt = 0;           // 最近一次手動轉動的時刻（自動行為暫時讓開）
 static float trajStep(float pos, float& vel, float target, float vmax, float amax, float dt) {
   float d = target - pos, ad = d < 0 ? -d : d, av = vel < 0 ? -vel : vel;
@@ -219,6 +220,7 @@ static float trajStep(float pos, float& vel, float target, float vmax, float ama
   return np;
 }
 static int servoUs(float deg) { if (deg < 0) deg = 0; if (deg > 180) deg = 180; return 500 + (int)(deg * (1900.0f / 180.0f) + 0.5f); }
+extern volatile bool trkOn; volatile int trkSettle = 100;
 void servoTask(void*) {
   float posP = 0, posT = 0, velP = 0, velT = 0; const float dt = 0.010f; uint32_t still = 0;
   panServo.attach(SERVO_PAN_PIN, 500, 2400); tiltServo.attach(SERVO_TILT_PIN, 500, 2400);
@@ -230,7 +232,7 @@ void servoTask(void*) {
       if (posP != tp) { posP = trajStep(posP, velP, tp, vm, am, dt); panServo.writeMicroseconds(servoUs(SERVO_CENTER + posP)); }
       if (posT != tt) { posT = trajStep(posT, velT, tt, vm, am, dt); tiltServo.writeMicroseconds(servoUs(SERVO_CENTER + posT)); }
       curPan = (int)lroundf(posP); curTilt = (int)lroundf(posT);
-    } else if (servoMoving && ++still > 40) servoMoving = false;      // 到位後再等 0.4 秒才算停（機構還在晃）
+    } else if (servoMoving && ++still > (trkOn && !scanOn ? (uint32_t)(trkSettle / 10) : 40u)) servoMoving = false;      // 到位後再等 0.4 秒才算停（機構還在晃）
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
@@ -260,7 +262,7 @@ bool sdBegin() { if (sdMounted) return true; sdMounted = sdfs.begin(); return sd
 void sdClean() {                          // 呼叫前已拿到 sdMx：剩不到 1 GB 就刪最舊的錄影（一次最多 6 個）
   static char lst[8192];
   for (int k = 0; k < 6; k++) {
-    long long fr = sdfs.get_free_space(); if (fr < 0 || fr >= 1024LL * 1048576) return;
+    long long fr = sdfs.get_free_space(); if (fr < 0 || fr >= (long long)(cfg2.keepGb ? cfg2.keepGb : 1) * 1024LL * 1048576) return;
     memset(lst, 0, sizeof(lst)); String d = String(sdfs.getRootPath()); sdfs.readDir((char*)d.c_str(), lst, sizeof(lst) - 2);
     String old = "";
     for (char* p = lst; *p; p += strlen(p) + 1) { String n = String(p); if (n.startsWith("U") && n.endsWith(".mp4") && safeName(n) && (old == "" || n < old)) old = n; }
@@ -340,7 +342,7 @@ bool recFile(const String& f) { return f.startsWith("U") && (f.endsWith(".mp4") 
 #define LAPSE_MAX 1400                     // 一個資料夾最多幾張（列目錄的緩衝區大小決定）
 volatile bool lapseOn = false; uint32_t lapseEvery = 10, lapseMax = LAPSE_MAX, lapseCount = 0, lapseSkip = 0, lapseNextTick = 0; int64_t lapseNextMs = 0;
 String lapseDir = "", lapseErr = "", lapseLast = "";
-bool lapseDirName(const String& d) { return (d.startsWith("L") || d.startsWith("E")) && safeName(d) && d.indexOf('.') < 0; }   // L＝定時拍攝、E＝事件照片
+bool lapseDirName(const String& d) { return (d.startsWith("L") || d.startsWith("E") || d.startsWith("P")) && safeName(d) && d.indexOf('.') < 0; }   // L＝定時拍攝、E＝事件照片
 bool lapseFile(const String& f) {         // 資料夾/檔名
   int k = f.indexOf('/'); if (k < 1) return false; String d = f.substring(0, k), n = f.substring(k + 1);
   return lapseDirName(d) && safeName(n) && (n.endsWith(".jpg") || n == "info.json");
@@ -407,7 +409,7 @@ String lapseJson() {
 VideoSetting nnCfg(576, 320, 10, VIDEO_RGB, 0);
 NNObjectDetection objDet; StreamIO nnStream(1, 1);
 volatile bool nnOn = false, trkOn = false; String nnErr = "";
-volatile int trkCls = 0, trkMin = 45, trkGain = 60, trkDead = 70;        // 類別（-1 任何）、分數門檻、增益 %、不動區（千分比）
+volatile int trkCls = 0, trkMin = 45, trkGain = 85, trkDead = 70;        // 類別（-1 任何）、分數門檻、增益 %、不動區（千分比）
 volatile uint32_t nnFrames = 0, detAt = 0; volatile int detN = 0, detCls = -1, detScore = 0, detCx = 0, detCy = 0, detW = 0, detH = 0; const char* volatile detName = "";
 struct DetLog { int64_t t; int16_t cls, score, cx, cy, w, h, pan, tilt; };
 #define DETLOG_N 600
@@ -428,14 +430,14 @@ void nnCallback(std::vector<ObjectDetectionResult> r) {      // 在 NN 工作裡
   detCls = r[best].type(); detScore = bs; detName = r[best].name(); detAt = millis();
   DetLog& L = detLog[detLogSeq % DETLOG_N]; L.t = timeSrc ? nowMs() : (int64_t)millis(); L.cls = detCls; L.score = bs; L.cx = detCx; L.cy = detCy; L.w = detW; L.h = detH; L.pan = curPan; L.tilt = curTilt;
   detLogSeq = detLogSeq + 1;
-  if (cfg.evOn) {
+  if (cfg.evOn && !scanOn) {
     uint32_t m = millis();
     if (evAbsent) { evHits = evHits + 1; if (evHits >= 3) { evAbsent = false; evHits = 0;
       if (!evPending && (!evLastFire || m - evLastFire > 60000)) { evLastFire = m | 1; evNew.t = L.t; evNew.cls = detCls; evNew.score = bs; evNew.cx = detCx; evNew.cy = detCy; evNew.test = 0;
         strncpy(evNew.name, detName ? detName : "", sizeof(evNew.name) - 1); evNew.name[sizeof(evNew.name) - 1] = 0; evPending = true; } } }
     evLastSeen = m;
   }
-  if (trkOn && !servoMoving) {
+  if (trkOn && !servoMoving && !scanOn) {
     // 先把偵測位置換到「轉正後的畫面」：在那個畫面裡，物件偏右就往右轉（左右角度變小），偏下就低頭（俯仰角度變小）
     float ux, uy, fh, fv; int rot = dispRot();
     if (rot == 1) { ux = 1000 - cy; uy = cx; } else if (rot == 2) { ux = 1000 - cx; uy = 1000 - cy; } else if (rot == 3) { ux = cy; uy = 1000 - cx; } else { ux = cx; uy = cy; }
@@ -510,11 +512,61 @@ String evJson() {
 String trackJson() {
   static uint32_t lf = 0, lt = 0; static int fps10 = 0; uint32_t m = millis();
   if (m - lt >= 2000) { fps10 = lt ? (int)((nnFrames - lf) * 10000 / (m - lt)) : 0; lf = nnFrames; lt = m; }
-  return String("{\"nn\":") + (nnOn ? "true" : "false") + ",\"on\":" + (trkOn ? "true" : "false") + ",\"cls\":" + String((int)trkCls) + ",\"min\":" + String((int)trkMin) + ",\"gain\":" + String((int)trkGain) + ",\"dead\":" + String((int)trkDead)
+  return String("{\"nn\":") + (nnOn ? "true" : "false") + ",\"on\":" + (trkOn ? "true" : "false") + ",\"cls\":" + String((int)trkCls) + ",\"min\":" + String((int)trkMin) + ",\"gain\":" + String((int)trkGain) + ",\"dead\":" + String((int)trkDead) + ",\"settle\":" + String((int)trkSettle) + ",\"vmax\":" + String((int)servoVmax) + ",\"amax\":" + String((int)servoAmax)
        + ",\"fps10\":" + String(fps10) + ",\"frames\":" + String((unsigned)nnFrames) + ",\"det\":{\"age_ms\":" + String(detAt ? (long)(m - detAt) : -1) + ",\"n\":" + String((int)detN) + ",\"cls\":" + String((int)detCls)
        + ",\"name\":\"" + jEsc(detName) + "\",\"score\":" + String((int)detScore) + ",\"cx\":" + String((int)detCx) + ",\"cy\":" + String((int)detCy) + ",\"w\":" + String((int)detW) + ",\"h\":" + String((int)detH)
        + "},\"log_seq\":" + String((unsigned)detLogSeq) + ",\"error\":\"" + jEsc(nnErr.c_str()) + "\"}";
 }
+
+// ───────── 環境掃描：掃過整個可動範圍，每個方向拍一張（檔名 pXXX_tYYY.jpg：XXX＝左右角度＋90，YYY＝俯仰角度＋50）─────────
+String scanDir = "", scanErr = ""; volatile int scanDone = 0, scanTotal = 0; int scanStep = 30, scanRows = 2; int8_t scanTilt[3] = {-10, 25, 45};
+bool scanStart(int step, const String& tilts) {
+  scanErr = "";
+  if (!camOk) { scanErr = "相機沒有啟動"; return false; }
+  if (scanOn) { scanErr = "已經在掃描"; return false; }
+  if (lapseOn) { scanErr = "定時拍攝中"; return false; }
+  scanStep = constrain(step ? step : 30, 10, 60); scanRows = 0;
+  if (tilts.length()) { int from = 0; while (from <= (int)tilts.length() && scanRows < 3) { int c = tilts.indexOf(',', from); if (c < 0) c = tilts.length(); scanTilt[scanRows++] = (int8_t)constrain(tilts.substring(from, c).toInt(), TILT_MIN, TILT_MAX); from = c + 1; } }
+  if (!scanRows) { scanTilt[0] = -10; scanTilt[1] = 25; scanRows = 2; }
+  if (!sdTake(3000)) { scanErr = "錄影中或 SD 卡忙"; return false; }
+  bool ok = sdBegin(); String nm;
+  if (ok) {
+    if (timeSrc) { int y, mo, d, hh, mm, ss; localParts(nowMs(), y, mo, d, hh, mm, ss); nm = "P" + String((int)cfg.id) + "_" + two(mo) + two(d) + "_" + two(hh) + two(mm) + two(ss); }
+    else nm = "P" + String((int)cfg.id) + "_up" + String(millis() / 1000);
+    String dp = String(sdfs.getRootPath()) + nm; ok = sdfs.mkdir(dp);
+    if (ok) { File f = sdfs.open(dp + "/info.json"); if (f) {
+      String j = String("{\"app\":\"ptcam\",\"fw\":\"" FW_VERSION "\",\"unit\":") + String((int)cfg.id) + ",\"name\":\"" + jEsc(unitName().c_str()) + "\",\"kind\":\"scan\",\"step\":" + String(scanStep) + ",\"rows\":" + String(scanRows)
+        + ",\"start_local\":\"" + (timeSrc ? localStr(nowMs()) : String("")) + "\",\"image\":\"1280x720 JPEG\",\"ldc\":" + String((int)cfg2.ldc) + ",\"name_rule\":\"pXXX_tYYY.jpg: pan=XXX-90 (left positive), tilt=YYY-50 (up positive)\"}\n";
+      f.write((const uint8_t*)j.c_str(), j.length()); f.close(); } }
+  }
+  sdGive();
+  if (!ok) { scanErr = "SD 卡掛不上或建不了資料夾"; return false; }
+  int cols = (PAN_MAX - PAN_MIN) / scanStep + 1; scanTotal = cols * scanRows; scanDone = 0; scanDir = nm; scanOn = true; return true;
+}
+void scanTask(void*) {
+  for (;;) {
+    if (!scanOn) { vTaskDelay(pdMS_TO_TICKS(200)); continue; }
+    int bp = tgtPan, bt = tgtTilt, cols = (PAN_MAX - PAN_MIN) / scanStep + 1;
+    for (int r = 0; r < scanRows && scanOn; r++) for (int c = 0; c < cols && scanOn; c++) {
+      int pan = (r & 1) ? PAN_MAX - c * scanStep : PAN_MIN + c * scanStep, tilt = scanTilt[r];      // 蛇行：一排由右到左，下一排由左到右
+      tgtPan = pan; tgtTilt = tilt; vTaskDelay(pdMS_TO_TICKS(150));
+      for (int w = 0; w < 80 && (servoMoving || curPan != pan || curTilt != tilt); w++) vTaskDelay(pdMS_TO_TICKS(100));
+      vTaskDelay(pdMS_TO_TICKS(700));                       // 停穩＋讓曝光收斂
+      char fn[24]; snprintf(fn, sizeof(fn), "p%03d_t%03d.jpg", pan + 90, tilt + 50);
+      bool got = false; for (int w = 0; w < 10 && !(got = sdTake(2000)); w++) vTaskDelay(pdMS_TO_TICKS(100));
+      if (got) {
+        if (xSemaphoreTake(camMutex, pdMS_TO_TICKS(2000)) == pdTRUE) {
+          uint32_t addr = 0, len = 0; Camera.getImage(0, &addr, &len);
+          if (addr && len > 1000) { File f = sdfs.open(String(sdfs.getRootPath()) + scanDir + "/" + fn); if (f) { if (f.write((const uint8_t*)addr, len) == len) scanDone = scanDone + 1; f.close(); } }
+          xSemaphoreGive(camMutex);
+        }
+        sdGive();
+      }
+    }
+    tgtPan = bp; tgtTilt = bt; scanOn = false;
+  }
+}
+String scanJson() { return String("{\"on\":") + (scanOn ? "true" : "false") + ",\"dir\":\"" + scanDir + "\",\"done\":" + String((int)scanDone) + ",\"total\":" + String((int)scanTotal) + ",\"error\":\"" + jEsc(scanErr.c_str()) + "\"}"; }
 
 // ───────── 影像調整、畫面時間戳 ─────────
 void imgApply() {
@@ -553,15 +605,16 @@ void behavTask(void*) {
   uint32_t lastStep = 0; bool homed = true; int sweep = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(200)); uint32_t m = millis();
-    bool manual = manualAt && m - manualAt < 15000;
+    bool manual = scanOn || (manualAt && m - manualAt < 15000);
     bool seen = trkOn && nnOn && detAt && m - detAt < (uint32_t)cfg2.lostSec * 1000;
     if (manual) { behav = 4; homed = false; lastStep = m; continue; }
     if (seen) { behav = 1; homed = false; lastStep = m; continue; }
-    if (cfg2.patrolOn) {
+    if (cfg2.patrolOn || cfg2.sentry) {
       behav = 2; if (servoMoving) lastStep = m;        // 每點停留時間從到位後起算
       if (m - lastStep >= (uint32_t)cfg2.dwell * 1000 && !servoMoving) {
         int n = 0; for (int i = 0; i < 8; i++) n += preOk(i);
-        if (n >= 2) { int i = patIdx; for (int k = 0; k < 8; k++) { i = (i + 1) % 8; if (preOk(i)) break; } patIdx = i; preGo(i); }
+        if (cfg2.sentry) { static const int8_t ss[6] = {-70, -25, 25, 70, 25, -25}; sweep = (sweep + 1) % 6; tgtPan = ss[sweep]; tgtTilt = 0; }      // 衛兵：四個方向來回，視角 113° 可涵蓋左右各約 125°
+        else if (n >= 2) { int i = patIdx; for (int k = 0; k < 8; k++) { i = (i + 1) % 8; if (preOk(i)) break; } patIdx = i; preGo(i); }
         else { static const int8_t sw[4] = {-60, 0, 60, 0}; sweep = (sweep + 1) % 4; tgtPan = sw[sweep]; tgtTilt = 0; }
         lastStep = m;
       }
@@ -572,7 +625,7 @@ void behavTask(void*) {
   }
 }
 String ptzJson() {
-  String j = String("{\"mode\":") + String((int)behav) + ",\"patrol\":" + (cfg2.patrolOn ? "true" : "false") + ",\"dwell\":" + String((int)cfg2.dwell) + ",\"lost\":" + String((int)cfg2.lostSec) + ",\"lostact\":" + String((int)cfg2.lostAct) + ",\"presets\":[";
+  String j = String("{\"mode\":") + String((int)behav) + ",\"sentry\":" + (cfg2.sentry ? "true" : "false") + ",\"patrol\":" + (cfg2.patrolOn ? "true" : "false") + ",\"dwell\":" + String((int)cfg2.dwell) + ",\"lost\":" + String((int)cfg2.lostSec) + ",\"lostact\":" + String((int)cfg2.lostAct) + ",\"presets\":[";
   bool first = true;
   for (int i = 0; i < 8; i++) if (preOk(i)) { j += String(first ? "" : ",") + "{\"n\":" + String(i + 1) + ",\"pan\":" + String((int)cfg2.preP[i]) + ",\"tilt\":" + String((int)cfg2.preT[i]) + "}"; first = false; }
   return j + "]}";
@@ -635,7 +688,7 @@ String infoJson() {
        + "\",\"net\":\"" + (wifiWhich == 1 ? "hotspot" : wifiWhich == 0 ? "home" : "?") + "\",\"rssi\":" + String(WiFi.RSSI()) + ",\"hotspot_set\":" + (cfg.hsSsid[0] ? "true" : "false") + ",\"hotspot_ssid\":\"" + jEsc(cfg.hsSsid)
        + "\",\"uptime_s\":" + String(millis() / 1000) + ",\"time_ms\":" + i64s(timeSrc ? t : 0) + ",\"time\":\"" + (timeSrc ? localStr(t) : String("")) + "\",\"time_src\":\"" + timeSrcName()
        + "\",\"sync_age_s\":" + String(timeSrc ? (millis() - timeSetAt) / 1000 : 0) + ",\"cam\":" + (camOk ? "true" : "false") + ",\"rot\":" + String(dispRot() * 90) + ",\"rot_set\":" + String(cfg.rot * 90) + ",\"pan\":" + String((int)curPan) + ",\"tilt\":" + String((int)curTilt)
-       + ",\"moving\":" + (servoMoving ? "true" : "false") + ",\"rec\":" + recJson() + ",\"lapse\":" + lapseJson() + ",\"trk\":" + trackJson() + ",\"ev\":" + evJson() + ",\"ptz\":" + ptzJson() + ",\"stream\":" + streamJson() + ",\"img\":" + imgJson() + ",\"safe\":" + (safeMode ? "true" : "false") + "}";
+       + ",\"moving\":" + (servoMoving ? "true" : "false") + ",\"rec\":" + recJson() + ",\"lapse\":" + lapseJson() + ",\"trk\":" + trackJson() + ",\"ev\":" + evJson() + ",\"ptz\":" + ptzJson() + ",\"stream\":" + streamJson() + ",\"img\":" + imgJson() + ",\"scan\":" + scanJson() + ",\"heap\":" + String((unsigned)xPortGetFreeHeapSize()) + ",\"safe\":" + (safeMode ? "true" : "false") + "}";
 }
 void sendJpg(int s) {
   if (!camOk) { httpText(s, 503, errJson("相機沒有啟動"), JS); return; }
@@ -769,6 +822,11 @@ void httpRoute(int s, const String& method, const String& path, const String& q,
     for (uint32_t k = end; k > from; k--) j += String(k == end ? "" : ",") + evOne(evs[(k - 1) % EV_N]);
     httpText(s, 200, j + "]}", JS); return;
   }
+  if (a == "scan") {                      // ?go=1[&step=10～60][&tilts=-10,25]  開始環境掃描；?stop=1 中止
+    if (qArg(q, "stop") == "1") scanOn = false;
+    else if (qArg(q, "go") == "1" && !scanStart(qArg(q, "step").toInt(), urlDecode(qArg(q, "tilts")))) { httpText(s, 409, errJson(scanErr.c_str()), JS); return; }
+    httpText(s, 200, String("{\"ok\":true,\"scan\":") + scanJson() + "}", JS); return;
+  }
   if (a == "stream") {                    // ?rtsp=1|0 即時串流（開：立刻啟動並記住；關：重開機後不再啟動）；?osd=1|0 畫面時間戳（存檔後重開機生效）
     String v; bool rb = false;
     if ((v = qArg(q, "rtsp")).length()) { uint8_t on = v == "1" ? 1 : 0; if (on && !recInit && !recPrepare()) { httpText(s, 409, errJson(recErr.c_str()), JS); return; } if (cfg2.rtspOn != on) { cfg2.rtspOn = on; cfgDirty = true; } }
@@ -797,6 +855,12 @@ void httpRoute(int s, const String& method, const String& path, const String& q,
     if ((v = qArg(q, "go")).length()) { n = v.toInt(); if (!preOk(n - 1)) { httpText(s, 404, errJson("這個預設點還沒存"), JS); return; } preGo(n - 1); manualAt = millis() | 1; }
     httpText(s, 200, String("{\"ok\":true,\"ptz\":") + ptzJson() + "}", JS); return;
   }
+  if (a == "sentry") {                    // ?on=1|0 衛兵模式：開啟時一併開追蹤
+    String v = qArg(q, "on");
+    if (v == "1") { if (!nnStart()) { httpText(s, 409, errJson(nnErr.c_str()), JS); return; } trkOn = true; cfg.trkOn = 1; cfg2.sentry = 1; manualAt = 0; cfgDirty = true; }
+    else if (v == "0") { cfg2.sentry = 0; cfgDirty = true; }
+    httpText(s, 200, String("{\"ok\":true,\"ptz\":") + ptzJson() + "}", JS); return;
+  }
   if (a == "patrol") {                    // ?on=1|0、?dwell=<每點停幾秒 3～250>
     String v;
     if ((v = qArg(q, "dwell")).length()) { cfg2.dwell = constrain(v.toInt(), 3, 250); cfgDirty = true; }
@@ -816,13 +880,14 @@ void httpRoute(int s, const String& method, const String& path, const String& q,
     if ((v = qArg(q, "min")).length()) trkMin = constrain(v.toInt(), 10, 95);
     if ((v = qArg(q, "gain")).length()) trkGain = constrain(v.toInt(), 10, 120);
     if ((v = qArg(q, "dead")).length()) trkDead = constrain(v.toInt(), 20, 300);
+    if ((v = qArg(q, "settle")).length()) trkSettle = constrain(v.toInt(), 20, 800);
     if ((v = qArg(q, "lost")).length()) { cfg2.lostSec = constrain(v.toInt(), 5, 250); cfgDirty = true; }
     if ((v = qArg(q, "lostact")).length()) { cfg2.lostAct = v == "1" ? 1 : 0; cfgDirty = true; }
     if (qArg(q, "nn") == "1" || qArg(q, "on") == "1") { if (!nnStart()) { httpText(s, 409, String("{\"ok\":false,\"error\":\"") + jEsc(nnErr.c_str()) + "\"}", JS); return; } }
     if ((v = qArg(q, "on")).length()) { trkOn = v == "1"; if (cfg.trkOn != (trkOn ? 1 : 0)) { cfg.trkOn = trkOn ? 1 : 0; cfgDirty = true; } }
     httpText(s, 200, String("{\"ok\":true,\"trk\":") + trackJson() + "}", JS); return;
   }
-  if (a == "cfg" && qArg(q, "autoclean").length()) { cfg2.autoClean = qArg(q, "autoclean") == "1" ? 1 : 0; cfgDirty = true; httpText(s, 200, String("{\"ok\":true,\"autoclean\":") + (cfg2.autoClean ? "true" : "false") + "}", JS); return; }
+  if (a == "cfg" && qArg(q, "autoclean").length()) { cfg2.autoClean = qArg(q, "autoclean") == "1" ? 1 : 0; if (qArg(q, "keep").length()) cfg2.keepGb = constrain(qArg(q, "keep").toInt(), 1, 60); cfgDirty = true; httpText(s, 200, String("{\"ok\":true,\"autoclean\":") + (cfg2.autoClean ? "true" : "false") + "}", JS); return; }
   if (a == "cfg") {                       // ?id=1～9、?name=英數字（最多 20）
     String v; bool ch = false;
     if ((v = qArg(q, "id")).length()) { int i = v.toInt(); if (i >= 0 && i <= 9) { cfg.id = i; ch = true; } }
@@ -946,6 +1011,7 @@ void setup() {
   xTaskCreate(lapseTask, "lapse", 8192, NULL, 2, NULL);
   xTaskCreate(evTask, "ev", 8192, NULL, 2, NULL);
   xTaskCreate(behavTask, "behav", 2048, NULL, 1, NULL);
+  xTaskCreate(scanTask, "scan", 8192, NULL, 2, NULL);
   Serial.println("ptcam " FW_VERSION "  編號 " + String((int)cfg.id) + "  " + unitName());
 }
 void loop() {

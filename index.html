@@ -317,7 +317,7 @@
       <p>韌體 ptcam 讓多台雲台在同一個區網（家裡 Wi-Fi 或手機熱點）下對時、同時開錄、定時拍攝、並在板子上偵測與追蹤物件。所有運算都在板子上完成，電腦與手機只負責下指令和取回檔案。</p>
       <div class="meta-list">
         <p>製作年月：2026 年 12 月</p>
-        <p>韌體版本：0.6.1，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
+        <p>韌體版本：0.8.0，Arduino 套件 AmebaPro2 4.1.0（套件改版後選單名稱可能不同）</p>
         <p>教學網頁：<a href="https://henrychao521.github.io/amb82-pantilt-cam/">https://henrychao521.github.io/amb82-pantilt-cam/</a></p>
       </div>
     </header>
@@ -334,7 +334,8 @@
         <li><a href="#web-ui">操作頁</a></li>
         <li><a href="#host-tool">電腦版程式</a></li>
         <li><a href="#ptz">預設點、巡航、串流與錄影</a></li>
-<li><a href="#notify">事件通知</a></li>
+        <li><a href="#scan">環境掃描與衛兵模式</a></li>
+        <li><a href="#notify">事件通知</a></li>
 <li><a href="#agent">用一句話操作（本機 LLM）</a></li>
 <li><a href="#api">網址介面</a></li>
         <li><a href="#troubleshooting">遇到問題時</a></li>
@@ -731,7 +732,7 @@ python3 ptcam_host.py notify --on                # 接收事件通知</code></pr
       </section>
 
       <section id="ptz">
-        <h2>預設點、巡航、串流與錄影（0.6.1）</h2>
+        <h2>預設點、巡航、串流與錄影</h2>
         <table>
           <thead><tr><th>網址</th><th>用途</th></tr></thead>
           <tbody>
@@ -743,10 +744,25 @@ python3 ptcam_host.py notify --on                # 接收事件通知</code></pr
             <tr><td><code>/api/rec?loop=1&sec=秒</code>、<code>?loop=0</code></td><td>連續分段錄影</td></tr>
             <tr><td><code>/api/notify?clip=秒</code></td><td>事件錄影長度（0 關閉）</td></tr>
             <tr><td><code>/api/cfg?autoclean=1</code></td><td>SD 卡剩不到 1 GB 時自動刪最舊的錄影</td></tr>
+            <tr><td><code>/api/scan?go=1&step=度數&tilts=-10,25</code>、<code>?stop=1</code></td><td>環境掃描：掃過整個可動範圍，每個方向存一張照片（0.7.0）</td></tr>
+            <tr><td><code>/api/sentry?on=1|0</code></td><td>衛兵模式：沒看到追蹤對象時自動左右掃視，看到就停下來跟（0.8.0）</td></tr>
+            <tr><td><code>/api/track?settle=毫秒</code>、<code>/api/servo?vmax=&amax=</code></td><td>追蹤到位等待時間、伺服速度與加速度</td></tr>
+            <tr><td><code>/api/cfg?autoclean=1&keep=GB</code></td><td>自動清檔的保留空間（不要設得比 SD 卡剩餘空間大，會一次刪掉好幾個檔）</td></tr>
           </tbody>
         </table>
         <p>操作頁每台卡片上都有對應的按鈕。電腦版程式可以用 <code>python3 ptcam_host.py api "/api/patrol?on=1"</code> 直接呼叫。</p>
         <p>限制：錄影進行中不能列檔、下載、拍定時照片或事件照片。需要不中斷的長時間錄影時，建議用電腦或錄影主機接 RTSP 串流來錄。</p>
+      </section>
+
+      <section id="scan">
+        <h2>環境掃描與衛兵模式（0.7～0.8）</h2>
+        <p>環境掃描讓雲台掃過整個可動範圍，每個方向存一張照片到 SD 卡的 <code>P&lt;編號&gt;_&lt;月日&gt;_&lt;時分秒&gt;</code> 資料夾，檔名 <code>pXXX_tYYY.jpg</code> 帶著角度。預設 14 張，約 75 秒；掃描期間不觸發事件。掃描前建議在影像調整開「變形校正」。</p>
+        <p>電腦用 <code>tools/ptcam_pano.py</code> 依角度把照片排成一張環境圖（需要 numpy 與 Pillow）：</p>
+        <pre><code>python3 ptcam_pano.py 掃描資料夾 -o pano.jpg</code></pre>
+        <p><a class="action-link" href="tools/ptcam_pano.py" download>下載 ptcam_pano.py（tools/ptcam_pano.py）</a></p>
+        <p>只靠角度排列、不做影像對齊；伺服機沒有位置回授，接縫會有幾度錯位，近處物體在接縫會斷開，各張曝光也可能不一。</p>
+        <p>衛兵模式開啟時會一併開追蹤；畫面裡沒有對象就依序看左 70°、左 25°、右 25°、右 70°，看到就停下來跟。</p>
+        <p>追蹤預設值是實測最穩的一組：速度 300°/s、加速度 1200°/s²、到位等待 0.1 秒、增益 85%。把雲台推偏 25° 後約 1.0 秒回到畫面中央（0.6 版約 2～2.8 秒）。速度與加速度再提高到 400、2500 可以快到 0.8 秒，但容易跟丟；增益超過 100% 會過頭。</p>
       </section>
 
       <section id="notify">
